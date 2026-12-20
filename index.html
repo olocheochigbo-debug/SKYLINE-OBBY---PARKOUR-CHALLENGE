@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SKYLINE OBBY — Parkour Challenge</title>
+<style>
+  :root { --cyan:#45e5ff; --pink:#ff4eaa; --dark:#10152b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#10152b; color:white; font-family:Arial,Helvetica,sans-serif; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; inset:0; pointer-events:none; text-shadow:0 2px 5px #10152b; }
+  .panel { background:rgba(12,18,42,.78); border:1px solid rgba(117,224,255,.35); border-radius:13px; padding:10px 14px; backdrop-filter:blur(8px); box-shadow:0 8px 25px #0005; }
+  #brand { position:absolute; top:14px; left:14px; font-weight:900; letter-spacing:2px; font-size:14px; }
+  #stats { position:absolute; top:14px; right:14px; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .stat { min-width:90px; text-align:center; font-size:11px; color:#a9c7e9; text-transform:uppercase; letter-spacing:1px; }
+  .stat strong { display:block; font-size:18px; color:white; margin-top:3px; }
+  #progressWrap { position:absolute; top:82px; left:50%; transform:translateX(-50%); width:min(360px,65vw); }
+  #progressText { font-size:11px; letter-spacing:1.5px; margin-bottom:6px; text-align:center; color:#d9efff; }
+  #progressBar { height:8px; border-radius:9px; background:#ffffff25; overflow:hidden; }
+  #progressFill { height:100%; width:0%; background:linear-gradient(90deg,var(--cyan),var(--pink)); transition:width .2s; }
+  #message { position:absolute; top:22%; left:50%; transform:translateX(-50%); font-size:clamp(16px,3vw,27px); font-weight:900; text-align:center; color:white; opacity:0; transition:opacity .25s; }
+  #help { position:absolute; bottom:14px; left:14px; max-width:310px; font-size:12px; line-height:1.55; color:#d3e7ff; }
+  #help b { color:var(--cyan); }
+  #menu, #finish { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:18px; background:radial-gradient(ellipse at center,#253c69cc,#080d20ee); z-index:5; }
+  .card { width:min(540px,100%); padding:28px; text-align:center; background:linear-gradient(145deg,#1b2a50ee,#10172fee); border:1px solid #65dfff77; border-radius:22px; box-shadow:0 20px 70px #0009; }
+  h1 { margin:0 0 8px; font-size:clamp(30px,7vw,54px); letter-spacing:2px; line-height:1; }
+  .gradient { background:linear-gradient(90deg,#5ceaff,#ff67b7); color:transparent; background-clip:text; }
+  .sub { color:#bfd4f2; line-height:1.5; margin:12px 0 22px; }
+  .modes { display:flex; gap:10px; margin:18px 0; }
+  button { cursor:pointer; border:0; border-radius:12px; padding:13px 16px; color:#071426; font-weight:900; background:linear-gradient(90deg,#58e7ff,#8cf4e2); box-shadow:0 5px 0 #2385a0; }
+  button:active { transform:translateY(3px); box-shadow:0 2px 0 #2385a0; }
+  .modes button { flex:1; background:#26395e; color:white; box-shadow:none; border:1px solid #5c81b7; }
+  .modes button.selected { background:linear-gradient(90deg,#43dfff,#a1ffe4); color:#071426; border:0; }
+  #start { width:100%; font-size:17px; margin-top:8px; }
+  .tiny { color:#91a9cb; font-size:11px; margin-top:15px; line-height:1.5; }
+  #finish { display:none; }
+  #touch { position:fixed; inset:auto 0 18px; display:none; justify-content:space-between; padding:0 18px; pointer-events:none; z-index:4; }
+  .touchgroup { display:flex; gap:9px; align-items:end; }
+  .touchbtn { pointer-events:auto; width:54px; height:54px; border-radius:50%; background:#17284dcc; color:white; border:1px solid #9defff99; box-shadow:none; padding:0; font-size:20px; touch-action:none; }
+  .touchbtn.jump { width:70px; height:70px; background:#ff4eaaee; border-color:#ffc0e1; }
+  @media (pointer:coarse) { #touch { display:flex; } #help { display:none; } }
+  @media(max-width:600px) { #brand {font-size:11px} #stats {top:48px;left:14px;right:14px;justify-content:flex-start} .stat{min-width:68px;padding:7px} .stat strong{font-size:15px} #progressWrap{top:105px} }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="brand" class="panel">⚡ SKYLINE OBBY <span style="color:#53e8ff">CHALLENGE</span></div>
+  <div id="stats">
+    <div class="panel stat">TIME<strong id="time">00:00</strong></div>
+    <div class="panel stat">STAGE<strong id="stage">1 / 8</strong></div>
+    <div class="panel stat">FALLS<strong id="falls">0</strong></div>
+  </div>
+  <div id="progressWrap"><div id="progressText">COURSE PROGRESS</div><div id="progressBar"><div id="progressFill"></div></div></div>
+  <div id="message"></div>
+  <div id="help" class="panel"><b>MOVE</b> WASD / Arrow keys &nbsp; <b>JUMP</b> Space<br><b>SPRINT</b> Shift &nbsp; <b>RESPAWN</b> R<br><span style="color:#8ca9d0">P2 (local multiplayer): Arrow keys + Enter to jump. P1 uses WASD + Space.</span></div>
+</div>
+
+<div id="menu">
+  <div class="card">
+    <div style="font-size:12px;letter-spacing:4px;color:#6ceaff;font-weight:bold">THE SKY IS YOUR PLAYGROUND</div>
+    <h1><span class="gradient">SKYLINE</span><br>OBBY</h1>
+    <p class="sub">A tricky rooftop parkour run packed with moving platforms, disappearing tiles, lava beams and checkpoint saves. Can you reach the top?</p>
+    <div style="font-size:12px;color:#9eb9df;letter-spacing:2px">CHOOSE YOUR MODE</div>
+    <div class="modes">
+      <button id="solo" class="selected">1 PLAYER</button>
+      <button id="duo">2 PLAYERS<br><small>LOCAL CO-OP</small></button>
+    </div>
+    <button id="start">START THE CHALLENGE →</button>
+    <div class="tiny">Desktop: WASD + SPACE. Player 2: Arrow keys + ENTER.<br>Mobile: on-screen controls. Online multiplayer requires a separate server.</div>
+  </div>
+</div>
+
+<div id="finish">
+  <div class="card">
+    <div style="font-size:13px;letter-spacing:3px;color:#6ceaff">COURSE CLEARED</div>
+    <h1 class="gradient">YOU DID IT!</h1>
+    <p class="sub" id="finishStats">You conquered the Skyline Obby.</p>
+    <button id="again" style="width:100%">PLAY AGAIN ↻</button>
+  </div>
+</div>
+
+<div id="touch">
+  <div class="touchgroup">
+    <button class="touchbtn" data-key="KeyA">◀</button>
+    <button class="touchbtn" data-key="KeyD">▶</button>
+    <button class="touchbtn" data-key="KeyW">▲</button>
+    <button class="touchbtn" data-key="KeyS">▼</button>
+  </div>
+  <div class="touchgroup"><button class="touchbtn jump" data-key="Space">JUMP</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x91c9ef);
+  scene.fog = new THREE.Fog(0x91c9ef, 35, 115);
+  const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .1, 220);
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xdaf3ff,0x405078,2.0));
+  const sun = new THREE.DirectionalLight(0xffffff,2.1);
+  sun.position.set(-12,25,12); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.camera.left=-45; sun.shadow.camera.right=45; sun.shadow.camera.top=45; sun.shadow.camera.bottom=-45;
+  scene.add(sun);
+
+  const mat = (color, rough=.75, metal=0) => new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+  const materials = {
+    blue:mat(0x2679bd), cyan:mat(0x48dff2), purple:mat(0x7554cb), pink:mat(0xf45ca7),
+    dark:mat(0x273653), gold:mat(0xffca55), red:mat(0xff3d4e), green:mat(0x51d59b),
+    white:mat(0xe9f4ff), glass:new THREE.MeshStandardMaterial({color:0x75eaff,transparent:true,opacity:.38,roughness:.2})
+  };
+  const boxGeo = new THREE.BoxGeometry(1,1,1);
+  const world = new THREE.Group(); scene.add(world);
+  const platforms=[], hazards=[], moving=[], checkpoints=[];
+  function cube(x,y,z,w,h,d,material, parent=world) {
+    const m=new THREE.Mesh(boxGeo,material); m.position.set(x,y,z); m.scale.set(w,h,d);
+    m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+  }
+  function platform(x,y,z,w,d,material=materials.blue, opts={}) {
+    const m=cube(x,y,z,w,.7,d,material);
+    platforms.push({mesh:m, top:y+.35, x,z,w,d, kind:opts.kind||'solid', active:true});
+    return m;
+  }
+  function hazard(x,y,z,w,h,d,material=materials.red) {
+    const m=cube(x,y,z,w,h,d,material); hazards.push({mesh:m,w,h,d}); return m;
+  }
+  // Floating city backdrop
+  for(let i=0;i<34;i++){
+    const x=(Math.random()-.5)*105, z=-18-Math.random()*90, h=5+Math.random()*22;
+    const b=cube(x,h/2-2,z,4+Math.random()*7,h,4+Math.random()*7, i%3?materials.dark:materials.purple);
+    b.material=mat(i%2?0x405d83:0x5d5b91);
+    for(let k=0;k<3;k++) cube(x,h+1+k*1.2,z,1.5,.35,1.5,materials.cyan);
+  }
+  // Course goes forward along -Z, rising gradually
+  const stages = [
+    {z:0,y:1.2},{z:-15,y:2.2},{z:-31,y:3.2},{z:-47,y:4.3},
+    {z:-63,y:5.4},{z:-79,y:6.5},{z:-95,y:7.6},{z:-112,y:9}
+  ];
+  // Start area
+  platform(0,0,3,12,12,materials.blue);
+  // Stage 1: stepping stones
+  platform(0,1.2,-5,4,4,materials.cyan);
+  platform(3,1.7,-10,3,3,materials.purple);
+  platform(-1,2.2,-15,3,3,materials.pink);
+  // Stage 2: narrow zig-zag
+  platform(-4,2.7,-20,2.2,5,materials.blue);
+  platform(0,3.2,-25,2.2,2.2,materials.cyan);
+  platform(4,3.7,-30,2.2,5,materials.purple);
+  // Stage 3: moving platforms
+  const m1=platform(1,4.2,-36,3,3,materials.gold); moving.push({mesh:m1,baseX:1,baseZ:-36,axis:'x',amp:3,speed:1.25,phase:0});
+  const m2=platform(-2,4.7,-41,3,3,materials.cyan); moving.push({mesh:m2,baseX:-2,baseZ:-41,axis:'x',amp:3,speed:1.25,phase:Math.PI});
+  platform(0,5.2,-47,4,4,materials.pink);
+  // Stage 4: beams over lava
+  platform(0,5.3,-52,3,3,materials.blue);
+  for(let i=0;i<4;i++) hazard(-2.4+i*1.6,5.8,-57-i*.1,.35,2.4,2.7,materials.red);
+  platform(0,6.2,-63,3.5,3.5,materials.cyan);
+  // Stage 5: disappearing tiles
+  const vanish=[];
+  for(let i=0;i<5;i++){ const p=platform((i%2?2:-2),6.7+i*.25,-69-i*3.1,2.4,2.4,i%2?materials.pink:materials.purple); const obj=platforms[platforms.length-1]; obj.kind='vanish'; vanish.push({obj,mesh:p,t:0}); }
+  platform(0,8,-86,4,4,materials.gold);
+  // Stage 6: thin balance path
+  platform(0,8.4,-91,1.15,5,materials.cyan);
+  platform(0,8.8,-96,1.15,5,materials.cyan);
+  platform(0,9.2,-101,1.15,5,materials.cyan);
+  platform(0,9.7,-106,3.5,3.5,materials.pink);
+  // Final jump + finish
+  platform(-3,10.2,-111,2.5,2.5,materials.purple);
+  platform(1,10.8,-116,2.5,2.5,materials.cyan);
+  platform(0,11.5,-122,8,8,materials.gold);
+
+  // Lava far below and decorative city structures
+  const lava=cube(0,-9,-58,150,.5,180,mat(0xff3b4e,.4));
+  for(let i=0;i<18;i++){
+    const x=(Math.random()-.5)*90, z=-Math.random()*125;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1+Math.random()*2,.08,8,28),materials.cyan);
+    ring.rotation.x=Math.PI/2; ring.position.set(x,Math.random()*3-1,z); world.add(ring);
+  }
+  // checkpoint markers
+  function checkpoint(x,y,z,stage){
+    const pole=cube(x,y+2,z,.22,4,.22,materials.white);
+    const flag=cube(x+.8,y+3,z,1.6,.8,.12,materials.pink);
+    checkpoints.push({x,y,z,stage,pole,flag,activated:false});
+  }
+  checkpoint(0,2.2,-15,2); checkpoint(0,5.2,-47,4); checkpoint(0,8,-86,6);
+
+  // Character: blocky toy avatar
+  function makePlayer(color, accent, x) {
+    const g=new THREE.Group(); world.add(g);
+    const bodymat=mat(color), accentmat=mat(accent), skin=mat(0xffc99e);
+    const torso=cube(0,1.15,0,.9,1.05,.48,bodymat,g);
+    const head=cube(0,1.95,0,.72,.72,.72,skin,g);
+    cube(-.18,2.02,.37,.09,.09,.04,mat(0x17233a),g);
+    cube(.18,2.02,.37,.09,.09,.04,mat(0x17233a),g);
+    const leg1=cube(-.24,.45,0,.32,.75,.38,accentmat,g);
+    const leg2=cube(.24,.45,0,.32,.75,.38,accentmat,g);
+    const arm1=cube(-.62,1.15,0,.28,.85,.3,skin,g);
+    const arm2=cube(.62,1.15,0,.28,.85,.3,skin,g);
+    g.position.set(x,1,5);
+    return {group:g,vy:0,onGround:false,checkpoint:{x,y:1,z:5,stage:1},falls:0,done:false,parts:{leg1,leg2,arm1,arm2},lastSafe:null};
+  }
+  let players=[makePlayer(0x2589ff,0x123d91,-1)];
+  let mode='solo', started=false, startTime=0, last=0, msgTimer=0;
+  const keys={};
+  let currentStage=1;
+  function showMessage(t){ $('message').textContent=t; $('message').style.opacity=1; msgTimer=1.8; }
+  function setMode(m){mode=m;$('solo').classList.toggle('selected',m==='solo');$('duo').classList.toggle('selected',m==='duo');}
+  $('solo').onclick=()=>setMode('solo'); $('duo').onclick=()=>setMode('duo');
+  function resetGame(){
+    players.forEach(p=>world.remove(p.group));
+    players=[makePlayer(0x2589ff,0x123d91,-1)];
+    if(mode==='duo') players.push(makePlayer(0xff4eaa,0x8e1b5b,1));
+    platforms.forEach(p=>{p.active=true;p.mesh.visible=true;p.mesh.material=p.kind==='vanish'?materials.purple:p.mesh.material;});
+    vanish.forEach(v=>{v.t=0;v.obj.active=true;v.mesh.visible=true;});
+    checkpoints.forEach(c=>c.activated=false);
+    startTime=performance.now();last=startTime;started=true;currentStage=1;
+    $('menu').style.display='none';$('finish').style.display='none';
+    showMessage(mode==='duo'?'TEAM UP — REACH THE TOP!':'REACH THE TOP!');
+  }
+  $('start').onclick=resetGame; $('again').onclick=()=>{resetGame();};
+  addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyR'&&started)players.forEach(respawn);});
+  addEventListener('keyup',e=>keys[e.code]=false);
+  document.querySelectorAll('.touchbtn').forEach(b=>{
+    const k=b.dataset.key;
+    b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId);});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
+  });
+  function respawn(p){p.group.position.set(p.checkpoint.x,p.checkpoint.y,p.checkpoint.z);p.vy=0;p.onGround=false;p.falls++;$('falls').textContent=players.reduce((a,b)=>a+b.falls,0);}
+  function intersectsPlayer(p, obj, extra=.1){
+    const q=p.group.position, dx=Math.abs(q.x-obj.mesh.position.x), dz=Math.abs(q.z-obj.mesh.position.z);
+    return dx < obj.w/2+.42+extra && dz < obj.d/2+.32+extra;
+  }
+  function updatePlayer(p, dt, index){
+    if(p.done)return;
+    const p1=index===0;
+    const left=keys[p1?'KeyA':'ArrowLeft'], right=keys[p1?'KeyD':'ArrowRight'];
+    const forward=keys[p1?'KeyW':'ArrowUp'], back=keys[p1?'KeyS':'ArrowDown'];
+    const jump=keys[p1?'Space':'Enter'];
+    const sprint=keys[p1?'ShiftLeft':'ShiftRight'];
+    const speed=sprint?10.5:7.2;
+    const dir=new THREE.Vector3((right?1:0)-(left?1:0),0,(back?1:0)-(forward?1:0));
+    if(dir.lengthSq()>0){dir.normalize();p.group.position.x+=dir.x*speed*dt;p.group.position.z+=dir.z*speed*dt;}
+    p.group.position.x=THREE.MathUtils.clamp(p.group.position.x,-8,8);
+    if(jump&&p.onGround){p.vy=10.2;p.onGround=false;}
+    const oldY=p.group.position.y;
+    p.vy-=24*dt;p.group.position.y+=p.vy*dt;p.onGround=false;
+    // land on the upper surfaces of platforms
+    for(const plat of platforms){
+      if(!plat.active)continue;
+      const q=p.group.position, m=plat.mesh;
+      const within=Math.abs(q.x-m.position.x)<plat.w/2+.34 && Math.abs(q.z-m.position.z)<plat.d/2+.28;
+      if(within && p.vy<=0 && oldY>=plat.top-.03 && q.y<=plat.top+.05){
+        q.y=plat.top;p.vy=0;p.onGround=true;
+        if(plat.kind==='vanish'){const v=vanish.find(v=>v.obj===plat);if(v&&v.t===0)v.t=.01;}
+        break;
+      }
+    }
+    // Hazards: touching red blocks resets player
+    for(const h of hazards){
+      const q=p.group.position, m=h.mesh;
+      if(Math.abs(q.x-m.position.x)<h.w/2+.35 && Math.abs(q.z-m.position.z)<h.d/2+.25 && q.y+1.8>m.position.y-h.h/2 && q.y<m.position.y+h.h/2+1){respawn(p);showMessage('OUCH! BACK TO CHECKPOINT');return;}
+    }
+    if(p.group.position.y < -7){respawn(p);showMessage('FALL! TRY AGAIN');return;}
+    // activate checkpoints
+    for(const c of checkpoints){
+      if(!c.activated && Math.abs(p.group.position.x-c.x)<2.2 && Math.abs(p.group.position.z-c.z)<2.2 && p.group.position.y>c.y-.4){
+        c.activated=true;p.checkpoint={x:c.x,y:c.y,z:c.z,stage:c.stage};c.flag.material=materials.green;
+        showMessage('CHECKPOINT SAVED — STAGE '+c.stage);
+      }
+    }
+    const stage=Math.min(8,Math.max(1,Math.floor(Math.max(0,-p.group.position.z)/15)+1));
+    if(index===0){currentStage=Math.max(currentStage,stage);$('stage').textContent=currentStage+' / 8';$('progressFill').style.width=(Math.min(100,Math.max(0,-p.group.position.z/122*100)))+'%';}
+    // simple blocky walk animation
+    const swing=Math.sin(performance.now()*.012)*.45*(dir.lengthSq()>0?1:0);
+    p.parts.leg1.rotation.x=swing;p.parts.leg2.rotation.x=-swing;
+    p.parts.arm1.rotation.x=-swing*.7;p.parts.arm2.rotation.x=swing*.7;
+    if(p.group.position.z < -119 && p.group.position.y>10.5){
+      p.done=true;showMessage('FINISH! PLAYER '+(index+1)+' CLEARED!');
+      if(players.every(x=>x.done)){
+        const elapsed=(performance.now()-startTime)/1000;
+        $('finishStats').textContent='Time: '+formatTime(elapsed)+' • Total falls: '+players.reduce((a,b)=>a+b.falls,0)+' • '+(mode==='duo'?'Both players made it!':'Solo champion!');
+        $('finish').style.display='flex';started=false;
+      } else if(mode==='duo') showMessage('PLAYER '+(index+1)+' FINISHED — WAITING FOR TEAMMATE!');
+    }
+  }
+  function formatTime(s){const m=Math.floor(s/60),sec=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');}
+
+  function animate(now){
+    requestAnimationFrame(animate);
+    const dt=Math.min(.035,(now-last)/1000||0);last=now;
+    if(started){
+      moving.forEach(o=>{const v=Math.sin(now*.001*o.speed+o.phase)*o.amp;o.mesh.position[o.axis]=o.baseX+v;const p=platforms.find(p=>p.mesh===o.mesh);});
+      vanish.forEach(v=>{
+        if(v.t>0){v.t+=dt;if(v.t>1.0){v.obj.active=false;v.mesh.visible=false;} }
+      });
+      players.forEach((p,i)=>updatePlayer(p,dt,i));
+      const target=players[0].group.position;
+      camera.position.lerp(new THREE.Vector3(target.x+8,target.y+9,target.z+15),.08);
+      camera.lookAt(target.x,target.y+1,target.z-5);
+      $('time').textContent=formatTime((now-startTime)/1000);
+      if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)$('message').style.opacity=0;}
+    } else {
+      const t=now*.00025;camera.position.set(Math.sin(t)*16,14,17+Math.cos(t)*3);camera.lookAt(0,4,-48);
+    }
+    renderer.render(scene,camera);
+  }
+  // Correct update callback signature for indexed players
+  const originalUpdate=updatePlayer;
+  players.forEach(()=>{});
+  const originalAnimate=animate;
+  // Replace the players loop safely with explicit player indices.
+  const _animate=animate;
+  // Camera starts on menu view
+  camera.position.set(10,14,20);camera.lookAt(0,4,-45);
+  requestAnimationFrame(animate);
+
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+</script>
+</body>
+</html>
